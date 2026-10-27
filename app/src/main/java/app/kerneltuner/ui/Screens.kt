@@ -322,7 +322,7 @@ fun ControlsScreen(vm: MainViewModel) {
                 }
                 val stocks = tmu.map { vm.stock?.temp?.get(it.id) ?: it.detectedC }
                 val vals = tmu.mapIndexed { i, g -> (d.temp[g.id] ?: vm.current.temp[g.id] ?: stocks[i]) }
-                val offset = (vals[0] - stocks[0]).coerceIn(-20, 10)
+                val offset = (vals[0] - stocks[0]).coerceIn(-20, 15)
                 val hot = vals.indices.any { vals[it] > stocks[it] }
                 Text("All steps: " + (if (offset > 0) "+$offset" else "$offset") + " \u00B0C  (" + vals.joinToString(" / ") + " \u00B0C)",
                     style = MaterialTheme.typography.titleSmall, color = if (hot) ocColor(OcLevel.OVERCLOCK) else MaterialTheme.colorScheme.onSurface)
@@ -330,10 +330,10 @@ fun ControlsScreen(vm: MainViewModel) {
                     enabled = tmu.all { it.writable },
                     value = offset.toFloat(),
                     onValueChange = { o ->
-                        val off = o.toInt().coerceIn(-20, 10)
+                        val off = o.toInt().coerceIn(-20, 15)
                         vm.draft = d.copy(temp = d.temp + tmu.mapIndexed { i, g -> g.id to (stocks[i] + off).coerceIn(g.minC, g.maxC) })
                     },
-                    valueRange = -20f..10f, steps = 29,
+                    valueRange = -20f..15f, steps = 34,
                 )
                 if (hot) Text("Hotter than stock: the chip runs hotter before it is forced to slow down. More heat, faster battery wear and a shorter chip life. It is applied in test mode.",
                     style = MaterialTheme.typography.bodySmall, color = ocColor(OcLevel.OVERCLOCK))
@@ -595,7 +595,7 @@ private fun InfoRow(info: app.kerneltuner.core.Info) {
 fun AboutScreen(vm: MainViewModel) {
     Page {
         Section("Kernel Tuner ${BuildConfig.VERSION_NAME}") {
-            Text("A tuning tool for rooted phones. Nothing runs in the background; the app only reads and writes while open, plus short receivers at boot and shutdown. No network access, no analytics, no ads.")
+            Text("A tuning tool for rooted phones. By default nothing runs in the background: the app only reads and writes while open, plus short receivers at boot and shutdown. Only if you turn on the battery heat guard or the status notification (Monitor tab) does a small service keep running. No network access, no analytics, no ads.")
             Text("Root: " + when (vm.rootOk) { true -> "granted"; false -> "not available"; null -> "checking" })
             val hw = vm.hw
             if (hw != null) {

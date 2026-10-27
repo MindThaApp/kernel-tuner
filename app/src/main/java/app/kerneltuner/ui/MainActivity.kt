@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         vm.init()
+        app.kerneltuner.sys.Monitor.sync(applicationContext)
         setContent {
             val ctx = LocalContext.current
             val scheme = if (isSystemInDarkTheme()) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
@@ -52,7 +53,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val TABS = listOf("Home", "Tune", "Profiles", "Safety", "About")
+private val TABS = listOf("Home", "Tune", "Profiles", "Safety", "Monitor", "About")
 
 @Composable
 private fun AppRoot(vm: MainViewModel) {
@@ -83,6 +84,7 @@ private fun AppRoot(vm: MainViewModel) {
                 1 -> ControlsScreen(vm)
                 2 -> ProfilesScreen(vm)
                 3 -> SafetyScreen(vm)
+                4 -> MonitorScreen(vm)
                 else -> AboutScreen(vm)
             }
         }

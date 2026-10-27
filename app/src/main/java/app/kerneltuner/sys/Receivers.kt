@@ -18,6 +18,8 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         if (i.action != Intent.ACTION_BOOT_COMPLETED) return
         async { BootProcessor.run(ctx.applicationContext, allowApply = true) }
+        // Only starts anything if the user turned the heat guard or status notification on.
+        Monitor.sync(ctx.applicationContext)
     }
 }
 

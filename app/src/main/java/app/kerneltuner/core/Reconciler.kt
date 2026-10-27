@@ -47,6 +47,33 @@ object Reconciler {
     }
 
     /**
+     * What the app should enforce right now: the user's held CPU limits, lowered by the battery heat guard.
+     * Clusters the guard has capped (level above 0) or released a moment ago ([guarded]) get both limits spelled
+     * out, so the cap is lifted again to exactly what the user had (or stock) when the battery cools down.
+     * Temperature entries are passed through unchanged.
+     */
+    fun effective(hw: Hardware, held: Settings?, stock: Settings?, level: Int, guarded: Set<String>): Settings {
+        val base = held ?: Settings()
+        if (level <= 0 && guarded.isEmpty()) return base
+        val cpu = HashMap(base.cpu)
+        for (c in hw.clusters) {
+            val capped = BatteryGuard.capKhz(c, level)
+            if (capped == null && c.id !in guarded) continue
+            val h = base.cpu[c.id]
+            val s = stock?.cpu?.get(c.id)
+            val userMax = h?.maxKhz ?: s?.maxKhz ?: c.hwMaxKhz
+            val userMin = h?.minKhz ?: s?.minKhz ?: c.hwMinKhz
+            val max = if (capped != null) minOf(userMax, capped) else userMax
+            cpu[c.id] = ClusterSetting(h?.governor, minOf(userMin, max), max)
+        }
+        return Settings(cpu = cpu, temp = base.temp)
+    }
+
+    /** Cluster ids the guard is holding at [level]. */
+    fun cappedIds(hw: Hardware, level: Int): Set<String> =
+        hw.clusters.filter { BatteryGuard.capKhz(it, level) != null }.map { it.id }.toSet()
+
+    /**
      * New held state after a plan was applied: replaces the entries the plan touched, drops anything that is
      * back at stock. CPU limits and temperature limits only.
      */

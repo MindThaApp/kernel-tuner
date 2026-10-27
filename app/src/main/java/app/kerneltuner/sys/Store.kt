@@ -4,6 +4,7 @@ import android.content.Context
 import app.kerneltuner.core.ActiveRecord
 import app.kerneltuner.core.ClusterSetting
 import app.kerneltuner.core.HeldState
+import app.kerneltuner.core.MonitorConfig
 import app.kerneltuner.core.PendingApply
 import app.kerneltuner.hw.CpuCluster
 import kotlinx.serialization.builtins.MapSerializer
@@ -114,6 +115,21 @@ class Store(ctx: Context) {
     var thermalEngineTouched: Boolean
         get() = sp.getBoolean("te_touched", false)
         set(v) { sp.edit().putBoolean("te_touched", v).commit() }
+
+    /** Heat guard and status notification settings. Both features are off until the user turns them on. */
+    var monitor: MonitorConfig
+        get() = (get("monitor_cfg") { json.decodeFromString(MonitorConfig.serializer(), it) } ?: MonitorConfig()).sane()
+        set(v) { sp.edit().putString("monitor_cfg", json.encodeToString(MonitorConfig.serializer(), v.sane())).apply() }
+
+    /** Heat guard level this boot (0 = not capping). Not meaningful across boots: the kernel forgets caps at restart. */
+    var guardLevel: Int
+        get() = if (sp.getString("guard_boot", null) == bootId()) sp.getInt("guard_level", 0).coerceIn(0, 3) else 0
+        set(v) { sp.edit().putString("guard_boot", bootId()).putInt("guard_level", v.coerceIn(0, 3)).apply() }
+
+    /** Clusters the guard has changed and not yet put back. */
+    var guardClusters: Set<String>
+        get() = if (sp.getString("guard_boot", null) == bootId()) sp.getStringSet("guard_clusters", emptySet()) ?: emptySet() else emptySet()
+        set(v) { sp.edit().putString("guard_boot", bootId()).putStringSet("guard_clusters", v).apply() }
 
     var notice: Notice?
         get() = get("notice") { json.decodeFromString(Notice.serializer(), it) }

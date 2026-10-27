@@ -36,13 +36,18 @@ object Reconcile {
     @Synchronized
     fun run(ctx: Context): Int {
         val store = Store(ctx)
-        val held = store.held ?: return 0
+        val held = store.held
+        val level = store.guardLevel
+        val guarded = store.guardClusters
+        if (held == null && level == 0 && guarded.isEmpty()) return 0
         if (!Root.available()) return 0
         val fs = AppFs()
         val hw = HwProbe.detect(ctx, fs)
-        val ops = Reconciler.fixups(hw, held.settings, fs)
-        if (ops.isEmpty()) return 0
-        Applier.write(fs, ops)
+        // The heat guard's cap is part of what we enforce, so the periodic pass never undoes it.
+        val want = Reconciler.effective(hw, held?.settings, store.stock?.takeIf { it.bootId == store.bootId() }?.settings, level, guarded)
+        val ops = Reconciler.fixups(hw, want, fs)
+        if (ops.isNotEmpty()) Applier.write(fs, ops)
+        if (level == 0 && guarded.isNotEmpty()) store.guardClusters = emptySet()
         return ops.size
     }
 }
@@ -54,7 +59,7 @@ class ReconcileReceiver : BroadcastReceiver() {
         thread(name = "kt-reconcile") {
             try {
                 Reconcile.run(app)
-                if (Store(app).held != null) Reconcile.schedule(app)
+                if (Store(app).held != null || Store(app).guardLevel > 0) Reconcile.schedule(app)
             } catch (_: Throwable) {
             } finally {
                 pending.finish()

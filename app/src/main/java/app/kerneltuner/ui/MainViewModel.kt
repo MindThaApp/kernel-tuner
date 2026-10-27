@@ -24,6 +24,8 @@ import app.kerneltuner.hw.ThermalDetector
 import app.kerneltuner.hw.ThermalZone
 import app.kerneltuner.hw.firstInt
 import app.kerneltuner.hw.readFirst
+import app.kerneltuner.core.MonitorConfig
+import app.kerneltuner.sys.Monitor
 import app.kerneltuner.sys.HwProbe
 import app.kerneltuner.sys.Reconcile
 import app.kerneltuner.sys.ThermalEngine
@@ -85,6 +87,16 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var nowMs by mutableStateOf(System.currentTimeMillis())
     var unstableSteps by mutableStateOf<Set<String>>(emptySet()); private set
     var autoDisabled by mutableStateOf(false); private set
+    var mon by mutableStateOf(store.monitor); private set
+    var guardLevel by mutableStateOf(store.guardLevel); private set
+
+    fun updateMon(c: MonitorConfig) {
+        val s = c.sane()
+        store.monitor = s
+        mon = s
+        // Start or stop the service in the background; turning both features off ends it and lifts any speed cap.
+        viewModelScope.launch(Dispatchers.IO) { Monitor.sync(app) }
+    }
 
     fun init() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -179,6 +191,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun tick() {
         nowMs = System.currentTimeMillis()
+        guardLevel = store.guardLevel
         checkTestExpiry()
         // Every 5 s while on screen: put back limits the system reset (core came back online, PowerHAL profile change).
         if (++tickCount % 5 == 0 && !busy && rootOk == true && hw != null && store.held != null) {

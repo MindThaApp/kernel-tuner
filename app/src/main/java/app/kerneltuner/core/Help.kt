@@ -90,11 +90,11 @@ object Help {
         "Hardware throttle limits",
         "The five temperatures at which the chip itself is forced to slow down. Moving them up means hotter; down means cooler.",
         "The processor has five built-in temperature steps (stock 75, 80, 85, 90 and 95 \u00B0C). Each step cuts speed harder. This control moves all five together by an offset, " +
-            "from 20 \u00B0C stricter to 10 \u00B0C looser, and the advanced section sets each one. The kernel keeps them in ascending order and inside that range.\n\n" +
+            "from 20 \u00B0C stricter to 15 \u00B0C looser, and the advanced section sets each one. The kernel keeps them in ascending order and inside that range.\n\n" +
             "Looser than stock lets the chip get hotter before it is slowed: more heat, faster battery wear and a shorter chip life. It is treated like an overclock: it runs in test mode, " +
             "is recorded by the crash marker, is never applied automatically after an unclean restart, and applies on boot only for a profile you tested and confirmed.\n\n" +
             "It needs a kernel that makes these files writable; on other kernels the control says so and does nothing. Stricter than stock is always safe.",
-        "Safe default: stock (offset 0). Try +5 first, never leave it hot unattended.",
+        "Safe default: stock (offset 0). Try +5 first (anything above +10 is untested territory), never leave it hot unattended.",
     )
     val thermalEngine = Info(
         "Soft throttle (thermal service)",
@@ -104,6 +104,29 @@ object Help {
             "The range is 43 to 65 \u00B0C. A copy of the module's original file is kept, and \"Restore module default\" puts it back. The kernel's own limits (105 \u00B0C processor, 95 \u00B0C graphics) still apply, and the rule that protects the battery stays.\n\n" +
             "Above the module default counts as above stock: it runs in test mode and, at every restart, the file is put back unless a confirmed profile applies it after the 90 s delay.",
         "Safe default: the module default.",
+    )
+    val heatGuard = Info(
+        "Battery heat guard",
+        "Slows the processor when the battery gets hot, then lets it go again once it cools down.",
+        "The guard reads the battery temperature every 10 seconds (every 30 seconds with the screen off) and works in three steps:\n\n" +
+            "1. Mild: the processor is held to about 75% of its top speed.\n" +
+            "2. Strong: held to about 50%.\n" +
+            "3. Minimum: the processor is forced down to its slowest speed.\n\n" +
+            "Each step starts when the battery reaches its temperature. It only lets go after the battery has cooled a few degrees below it (the \"release margin\"), " +
+            "so the phone does not flip back and forth around the limit. Your own saved limits are put back exactly as they were.\n\n" +
+            "It only ever lowers speed, never raises it, and it shares the same safe write path as every other setting here. Nothing is remembered across a restart: after a reboot the phone starts normally. " +
+            "Android needs a small always-on notification for this to keep running; it uses very little battery because it only wakes up every few seconds. Heat from charging also counts, so it can help while fast charging.",
+        "Safe default: off. If you turn it on, the suggested 42 / 45 / 50 \u00B0C are a good start.",
+    )
+    val statusNotice = Info(
+        "Status notification",
+        "A small always-there notification showing live numbers such as processor load, temperature and battery power.",
+        "Pick the numbers you want and how often they refresh. Updating stops while the screen is off, so it costs almost nothing when you are not looking.\n\n" +
+            "Power figures are estimates: Android only reports how much current goes into or out of the battery, so the watts shown are the whole phone together (screen, radios and processor), not the processor alone. " +
+            "Separate processor and graphics watts are not available on these phones because they have no sensors for them.\n\n" +
+            "You can also show one number as the little icon in the status bar, and choose whether the notification appears on the lock screen. " +
+            "Anyone holding the phone could read it there, so it is hidden by default.",
+        "Safe default: off.",
     )
     val presets = Info(
         "Quick presets",

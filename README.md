@@ -43,8 +43,15 @@ carried over.
     settings active, nothing is applied, the profile is marked unstable, a notification names the settings
     and offers a one-notch step-down, and the last ~50 lines of the crash log are saved for viewing.
   - Values are clamped to the detected hardware tables; going above stock requires confirmation.
-- **Lightweight**: no background service, no internet permission, receivers only for boot, shutdown and two
-  one-shot alarms.
+- **Battery heat guard** (0.5.0, off by default): reads the battery temperature and caps CPU speed in three steps
+  (default 42 / 45 / 50 C: about 75%, about 50%, minimum), with a release margin so it does not flap. It reuses the
+  CPU-limit reconcile path, only ever lowers speed, and is not remembered across a restart.
+- **Status notification** (0.5.0, off by default): choose fields (CPU load, per-cluster MHz, GPU, temperatures, battery
+  level, battery power estimate, current), update interval, an optional number drawn as the status-bar icon, and lock-screen
+  visibility. Updates stop while the screen is off. Power figures are battery current times voltage (whole phone, an estimate).
+- **Throttle step range** (0.5.0): Samsung hardware throttle steps can now go up to 15 C looser than stock (was 10).
+- **Lightweight**: no internet permission; receivers for boot, shutdown and two one-shot alarms. A small foreground
+  service runs only while the heat guard or status notification is switched on.
 
 ## Building
 

@@ -32,7 +32,7 @@ object Planner {
     private val SAFE_VALUE = Regex("^[A-Za-z0-9_.+\\-]{1,48}$")
 
     /**
-     * Samsung hardware throttle trips. Each is clamped to stock-20..stock+10, the five stay strictly ascending,
+     * Samsung hardware throttle trips. Each is clamped to stock-20..stock+15, the five stay strictly ascending,
      * and writes are ordered so the kernel never sees a descending pair: raised trips first (top one first),
      * then lowered trips (bottom one first). A read-only node means the old kernel: nothing is written.
      */

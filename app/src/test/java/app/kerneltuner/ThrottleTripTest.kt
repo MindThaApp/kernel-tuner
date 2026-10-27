@@ -16,12 +16,12 @@ class ThrottleTripTest {
 
     private fun target(vararg v: Int) = Settings(temp = ids.zip(v.toList()).toMap())
 
-    @Test fun detectsFiveTripsWithRangeStockMinus20ToPlus10() {
+    @Test fun detectsFiveTripsWithRangeStockMinus20ToPlus15() {
         val (_, hw, now) = samsung()
         val g = hw.tempGroups.filter { it.kind == TempKind.TMU }
         assertEquals(5, g.size)
         assertEquals(listOf(55, 60, 65, 70, 75), g.map { it.minC })
-        assertEquals(listOf(85, 90, 95, 100, 105), g.map { it.maxC })
+        assertEquals(listOf(90, 95, 100, 105, 110), g.map { it.maxC })
         assertTrue(g.all { it.writable })
         assertEquals(75, now.temp["tmu0"]); assertEquals(95, now.temp["tmu4"])
     }
@@ -55,10 +55,10 @@ class ThrottleTripTest {
         assertEquals(listOf(0, 1, 2, 3, 4), p.ops.map { it.path.substringAfter("trip_point_").substringBefore("_").toInt() })
     }
 
-    @Test fun valuesAreClampedToStockMinus20AndPlus10() {
+    @Test fun valuesAreClampedToStockMinus20AndPlus15() {
         val (_, hw, now) = samsung()
         val p = Planner.plan(hw, now, target(0, 0, 0, 0, 500), now)
-        assertEquals(listOf("105000", "55000", "60000", "65000", "70000"), p.ops.map { it.value })   // raise first, then lower bottom-up
+        assertEquals(listOf("110000", "55000", "60000", "65000", "70000"), p.ops.map { it.value })   // raise first, then lower bottom-up
         assertTrue(p.ops.all { WriteWhitelist.allows(it) })
     }
 
@@ -97,9 +97,18 @@ class ThrottleTripTest {
         assertTrue(fs.exists("/sys/class/thermal/thermal_zone0/trip_point_0_temp"))
     }
 
+    @Test fun plusFifteenIsTheNewTopAndPlusTenStillWorks() {
+        val (_, hw, now) = samsung()
+        val p = Planner.plan(hw, now, target(90, 95, 100, 105, 110), now)
+        assertEquals(listOf("110000", "105000", "100000", "95000", "90000"), p.ops.map { it.value })
+        assertTrue(p.ops.all { WriteWhitelist.allows(it) })
+        assertTrue(WriteWhitelist.allows("/sys/class/thermal/thermal_zone0/trip_point_4_temp", "110000"))
+        assertFalse(WriteWhitelist.allows("/sys/class/thermal/thermal_zone0/trip_point_4_temp", "111000"))
+    }
+
     @Test fun tmuWritesAreWhitelistedOnlyInRange() {
         for (i in 0..4) assertTrue(WriteWhitelist.allows("/sys/class/thermal/thermal_zone0/trip_point_${i}_temp", "80000"))
-        assertFalse(WriteWhitelist.allows("/sys/class/thermal/thermal_zone0/trip_point_3_temp", "110000"))
+        assertFalse(WriteWhitelist.allows("/sys/class/thermal/thermal_zone0/trip_point_3_temp", "115000"))
         assertFalse(WriteWhitelist.allows("/sys/class/thermal/thermal_zone0/trip_point_3_temp", "40000"))
         assertFalse(WriteWhitelist.allows("/sys/class/thermal/thermal_zone0/trip_point_5_temp", "80000"))
         assertFalse(WriteWhitelist.allows("/sys/class/thermal/thermal_zone5/trip_point_3_temp", "80000"))

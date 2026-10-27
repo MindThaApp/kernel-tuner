@@ -24,10 +24,10 @@ object TempLimitDetector {
     const val TMU_ID_PREFIX = "tmu"
     const val TE_ID = "te_cluster0"
     const val TMU_ZONE = "/sys/class/thermal/thermal_zone0"
-    /** Stock Exynos 7420 TMU trips; the updated kernel allows stock-20 .. stock+10 and ascending order. */
+    /** Stock Exynos 7420 TMU trips; the updated kernel allows stock-20 .. stock+15 and ascending order. */
     val TMU_STOCK = listOf(75, 80, 85, 90, 95)
     const val TMU_DOWN = 20
-    const val TMU_UP = 10
+    const val TMU_UP = 15
     /** Magisk module overlay for the Moto thermal-engine rules. */
     const val TE_MODULE = "/data/adb/modules/sanders_oc_thermal_relax"
     const val TE_CONF = "$TE_MODULE/system/vendor/etc/thermal-engine.conf"
