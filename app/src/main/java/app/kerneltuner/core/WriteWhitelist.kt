@@ -47,6 +47,13 @@ object WriteWhitelist {
         Entry(Regex("^/sys/class/thermal/thermal_zone0/trip_point_[1-4]_temp$"), num(55_000, 110_000)),
         // Moto: first thermal-engine rule inside the module's overlay, whole degrees 43..65. Written by ThermalEngine, not by echo.
         Entry(Regex("^" + Regex.escape(THERMAL_CONF) + "$"), num(ThermalConf.MIN_C.toLong(), ThermalConf.MAX_C.toLong())),
+        // Voltage offsets (experimental kernels). Samsung nodes in microvolts, the Moto CPR4 controller in millivolts.
+        Entry(Regex("^/sys/devices/system/cpu/cpufreq/mp-cpufreq/cluster[01]_volt_offset_uv$"), num(-100_000, 25_000)),
+        Entry(Regex("^/sys/devices/[A-Za-z0-9_.@\\-]{1,40}(/[A-Za-z0-9_.@:\\-]{1,40}){0,4}/volt_offset_uv$"), num(-50_000, 0)),
+        Entry(Regex("^/sys/devices/platform/soc/[A-Za-z0-9_.\\-]{1,24}\\.cpr4-ctrl/volt_offset_mv$"), num(-75, 50)),
+        Entry(Regex("^/sys/devices/platform/soc/[A-Za-z0-9_.\\-]{1,24}\\.cpr4-ctrl/volt_offset_corner_mv$")) { v ->
+            Regex("^([1-9]|1[0-3]):(-?\\d{1,2})$").matchEntire(v)?.groupValues?.get(2)?.toInt()?.let { it in -75..50 } == true
+        },
         // Storage scheduler and the four plain vm sysctls
         Entry(Regex("^/sys/block/[A-Za-z0-9_\\-]{1,24}/queue/scheduler$")) { NAME.matches(it) },
         Entry(Regex("^/proc/sys/vm/(swappiness|dirty_ratio|dirty_background_ratio|vfs_cache_pressure)$"), num(0, 1000)),

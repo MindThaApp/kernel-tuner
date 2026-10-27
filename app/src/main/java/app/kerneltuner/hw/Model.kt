@@ -73,6 +73,28 @@ data class TempGroup(
     val order: Int = 0,
 )
 
+/** Which voltage-offset interface a [VoltGroup] uses. */
+enum class VoltKind { SAMSUNG_CPU, SAMSUNG_GPU, MOTO_GLOBAL, MOTO_CORNER }
+
+/**
+ * One voltage-offset control. Values are in [unit]: Samsung nodes take microvolts (snapped to [step] by the kernel),
+ * the Moto controller takes millivolts. Negative = undervolt, positive = overvolt. Offsets reset to 0 at every boot.
+ */
+data class VoltGroup(
+    val id: String,
+    val label: String,
+    val kind: VoltKind,
+    val path: String,
+    val min: Int,
+    val max: Int,
+    val step: Int,
+    /** Moto per-step offsets: 1-based corner number and its frequency in kHz. */
+    val corner: Int = 0,
+    val freqKhz: Int = 0,
+) {
+    val isMicro get() = kind == VoltKind.SAMSUNG_CPU || kind == VoltKind.SAMSUNG_GPU
+}
+
 enum class ThermalCategory { CPU, GPU, BATTERY, OTHER }
 
 data class ThermalZone(val path: String, val type: String, val category: ThermalCategory)
@@ -99,6 +121,7 @@ data class Hardware(
     val memItems: List<MemItem>,
     val cpuCount: Int,
     val tempGroups: List<TempGroup> = emptyList(),
+    val voltGroups: List<VoltGroup> = emptyList(),
 )
 
 @Serializable
@@ -112,4 +135,4 @@ data class WriteOp(
 )
 
 @Serializable
-enum class Verify { EXACT, SCHED, MALI_GOV, NONE }
+enum class Verify { EXACT, SCHED, MALI_GOV, NONE, VOLT_CORNER }

@@ -22,6 +22,8 @@ import app.kerneltuner.hw.MemInfo
 import app.kerneltuner.hw.Memory
 import app.kerneltuner.hw.ThermalDetector
 import app.kerneltuner.hw.ThermalZone
+import app.kerneltuner.hw.VoltDetector
+import app.kerneltuner.hw.VoltKind
 import app.kerneltuner.hw.firstInt
 import app.kerneltuner.hw.readFirst
 import app.kerneltuner.core.MonitorConfig
@@ -88,6 +90,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var unstableSteps by mutableStateOf<Set<String>>(emptySet()); private set
     var autoDisabled by mutableStateOf(false); private set
     var mon by mutableStateOf(store.monitor); private set
+    /** Moto: live "corner_info" rows (corner -> offset, ceiling, floor, open-loop in mV). */
+    var voltInfo by mutableStateOf<Map<Int, List<Int>>>(emptyMap()); private set
     var guardLevel by mutableStateOf(store.guardLevel); private set
 
     fun updateMon(c: MonitorConfig) {
@@ -128,6 +132,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             if (learned !== st) { stock = learned; store.stock = StockSnapshot(store.bootId(), learned) }
         }
         draft = current
+        voltInfo = h.voltGroups.firstOrNull { it.kind == VoltKind.MOTO_GLOBAL }
+            ?.let { VoltDetector.parseCornerInfo(fs.read(it.path.substringBeforeLast('/') + "/corner_info")) } ?: emptyMap()
         profiles = store.profiles()
         test = TestMode.pending(app)
         notice = store.notice
@@ -215,7 +221,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         return Planner.plan(h, current, target, stockOrCurrent())
     }
 
-    fun draftTarget(): Settings = Settings(draft.cpu, draft.gpu, draft.io, emptyMap(), draft.temp)
+    fun draftTarget(): Settings = Settings(draft.cpu, draft.gpu, draft.io, emptyMap(), draft.temp, draft.volt)
 
     /** Entry point for Apply / Test buttons. Above-stock changes are forced into test mode after confirmation. */
     fun requestApply(target: Settings, asTest: Boolean, profileId: String? = null) {
@@ -305,7 +311,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         val h = hw ?: return
         val st = stock ?: return
         val t = Presets.build(h, st, p)
-        draft = current.copy(cpu = current.cpu + t.cpu, gpu = t.gpu ?: current.gpu, temp = current.temp + t.temp)
+        draft = current.copy(cpu = current.cpu + t.cpu, gpu = t.gpu ?: current.gpu, temp = current.temp + t.temp, volt = current.volt + t.volt)
         message = "${p.title}: review the controls, then press Try."
     }
 
@@ -314,7 +320,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     // ---- profiles ----
     fun saveProfile(name: String) {
         val mem = memOverrides.toMap()
-        val p = Profile(UUID.randomUUID().toString(), name.ifBlank { "Profile ${profiles.size + 1}" }, Settings(draft.cpu, draft.gpu, draft.io, mem, draft.temp))
+        val p = Profile(UUID.randomUUID().toString(), name.ifBlank { "Profile ${profiles.size + 1}" }, Settings(draft.cpu, draft.gpu, draft.io, mem, draft.temp, draft.volt))
         viewModelScope.launch(Dispatchers.IO) { store.saveProfiles(store.profiles() + p); reload(); message = "Saved \"${p.name}\"." }
     }
 

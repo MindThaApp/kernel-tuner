@@ -5,6 +5,7 @@ import app.kerneltuner.hw.BlockDetector
 import app.kerneltuner.hw.Hardware
 import app.kerneltuner.hw.SysFs
 import app.kerneltuner.hw.TempLimitDetector
+import app.kerneltuner.hw.VoltDetector
 import app.kerneltuner.hw.firstInt
 import app.kerneltuner.hw.readFirst
 
@@ -31,6 +32,7 @@ object Snapshot {
             fs.read(m.path!!)?.trim()?.toLongOrNull()?.let { m.key to it }
         }.toMap()
         val temp = hw.tempGroups.mapNotNull { g -> TempLimitDetector.read(fs, g)?.let { g.id to it } }.toMap()
-        return Settings(cpu, gpu, io, mem, temp)
+        val volt = hw.voltGroups.mapNotNull { g -> VoltDetector.read(fs, g)?.let { g.id to it } }.toMap()
+        return Settings(cpu, gpu, io, mem, temp, volt)
     }
 }

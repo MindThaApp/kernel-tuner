@@ -72,6 +72,13 @@ class AppFs : SysFs {
         return Root.run("ls -1 ${q(path)} 2>/dev/null").map { it.trim() }.filter { it.isNotEmpty() }.sorted()
     }
 
+    /** One-off search for a file name under /sys/devices (used once, at detection). */
+    fun findVoltOffset(): String? {
+        if (Root.known() != true) return null
+        return Root.run("find /sys/devices -maxdepth 6 -name volt_offset_uv 2>/dev/null").map { it.trim() }
+            .firstOrNull { it.startsWith("/sys/devices/") && !it.contains("mp-cpufreq") }
+    }
+
     override fun exists(path: String): Boolean {
         if (direct.exists(path)) return true
         if (Root.known() != true) return false

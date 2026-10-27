@@ -128,6 +128,26 @@ object Help {
             "Anyone holding the phone could read it there, so it is hidden by default.",
         "Safe default: off.",
     )
+    val voltage = Info(
+        "Voltage offset (undervolt / overvolt)",
+        "Gives the chip a little less power (undervolt: cooler, longer battery) or a little more (overvolt: steadier at high speed, hotter).",
+        "Every speed step of the processor has a voltage the factory picked with a safety margin. An undervolt takes a little of that margin away. " +
+            "If your chip has room, it runs cooler and uses less battery at the same speed. If it has no room, it fails.\n\n" +
+            "An overvolt does the opposite: it helps a chip that is unstable at a high speed, but it runs hotter and wears faster.\n\n" +
+            "Signs that a setting is too aggressive: the screen freezes, apps crash for no reason, the phone restarts by itself or shuts off, or the screen flickers or shows odd colours (graphics). " +
+            "Change one control at a time, in small steps, and use \"Try\" so it reverts by itself.\n\n" +
+            "Treated like an overclock: always applied in test mode, recorded by the crash marker, never applied at boot before the clean-boot check, and reset to 0 by the kernel at every restart. " +
+            "These controls only appear if the running kernel supports them.",
+        "Safe default: 0 mV (stock). Go down in small steps, a few mV at a time, and test each one for a while.",
+    )
+    val voltageSteps = Info(
+        "Voltage offset for one speed step",
+        "Extra offset for one processor speed only, added to the all-speeds value.",
+        "The phone's processor jumps between speed steps. You can shift the voltage of just one of them. Low steps are used when the phone is idle, so savings there are small; " +
+            "the steps you use under load matter more. The two highest steps already sit at the maximum allowed voltage, so a positive value there cannot raise their ceiling.\n\n" +
+            "The all-speeds offset and the step offset are added together and the sum must stay between -75 and +50 mV. \"Now\" shows the values the kernel is using.",
+        "Safe default: 0 for every step.",
+    )
     val presets = Info(
         "Quick presets",
         "One-tap starting points that stay inside the stock range.",

@@ -6,6 +6,9 @@ import app.kerneltuner.hw.GpuKind
 import app.kerneltuner.hw.TempKind
 import app.kerneltuner.hw.Hardware
 import app.kerneltuner.hw.Verify
+import app.kerneltuner.hw.VoltDetector
+import app.kerneltuner.hw.VoltGroup
+import app.kerneltuner.hw.VoltKind
 import app.kerneltuner.hw.WriteOp
 
 data class Plan(
@@ -66,6 +69,58 @@ object Planner {
                 groups.joinToString("/") { (stock.temp[it.id] ?: it.detectedC).toString() } + ") - hotter, more battery wear"
         }
         groups.forEachIndexed { i, g -> afterTemp[g.id] = want[i] }
+    }
+
+    fun fmtVolt(g: VoltGroup, v: Int): String {
+        val mv = if (g.isMicro) v / 1000.0 else v.toDouble()
+        val s = if (mv == Math.rint(mv)) mv.toInt().toString() else String.format(java.util.Locale.US, "%.2f", mv)
+        return (if (mv > 0) "+$s" else s) + " mV"
+    }
+
+    /**
+     * Voltage offsets. Any non-zero offset (under- or overvolt) counts as "above stock": it forces test mode,
+     * leaves a crash marker and is gated at boot, exactly like an overclock. Values are clamped and snapped here;
+     * the Moto per-step values are also kept inside the kernel's rule that global + step stays in range.
+     */
+    private fun planVolt(
+        hw: Hardware, current: Settings, target: Settings,
+        ops: MutableList<WriteOp>, above: MutableList<String>, summary: MutableList<String>, warn: MutableList<String>,
+        afterVolt: MutableMap<String, Int>,
+    ) {
+        if (target.volt.isEmpty()) return
+        val global = hw.voltGroups.firstOrNull { it.kind == VoltKind.MOTO_GLOBAL }
+        val newGlobal = global?.let { VoltDetector.snap(it, target.volt[it.id] ?: current.volt[it.id] ?: 0) }
+        val pre = ArrayList<WriteOp>(); val mid = ArrayList<WriteOp>(); val post = ArrayList<WriteOp>()
+        val changed = ArrayList<String>()
+        for ((id, v0) in target.volt) {
+            val g = hw.voltGroups.firstOrNull { it.id == id }
+            if (g == null) { warn += "Voltage offset $id is not available, ignored"; continue }
+            var want = VoltDetector.snap(g, v0)
+            if (g.kind == VoltKind.MOTO_CORNER && newGlobal != null) {
+                want = want.coerceIn(g.min - newGlobal, g.max - newGlobal)
+            }
+            val cur = current.volt[id] ?: 0
+            afterVolt[id] = want
+            if (want == cur) continue
+            val op = when (g.kind) {
+                VoltKind.MOTO_CORNER -> WriteOp(g.path, "${g.corner}:$want", "${g.label} voltage offset", Verify.VOLT_CORNER, "${g.corner}:$want")
+                else -> WriteOp(g.path, want.toString(), "${g.label} voltage offset")
+            }
+            // Keep "global + step" inside the kernel's range at every moment: shrink steps first, grow them last.
+            when {
+                g.kind == VoltKind.MOTO_GLOBAL -> mid += op
+                Math.abs(want) < Math.abs(cur) -> pre += op
+                else -> post += op
+            }
+            changed += "${g.label} ${fmtVolt(g, want)}"
+        }
+        ops += pre; ops += mid; ops += post
+        if (changed.isNotEmpty()) {
+            summary += "Voltage offset: " + changed.joinToString(", ")
+            val live = afterVolt.filter { (_, v) -> v != 0 }.keys.mapNotNull { k -> hw.voltGroups.firstOrNull { it.id == k } }
+            if (live.isNotEmpty()) above += "Voltage offset: " + live.joinToString(", ") { "${it.label} ${fmtVolt(it, afterVolt[it.id]!!)}" } +
+                " - too low can freeze or restart the phone, too high adds heat"
+        }
     }
 
     private fun ocSuffix(l: OcLevel) = when (l) {
@@ -250,7 +305,10 @@ object Planner {
             afterMem[key] = v
         }
 
-        val after = Settings(afterCpu, afterGpu, afterIo, afterMem, afterTemp)
+        val afterVolt = HashMap(current.volt)
+        planVolt(hw, current, target, ops, above, summary, warn, afterVolt)
+
+        val after = Settings(afterCpu, afterGpu, afterIo, afterMem, afterTemp, afterVolt)
         val revert = if (!withRevert || ops.isEmpty()) emptyList() else {
             val restrictedCpu = target.cpu.keys.mapNotNull { k -> stock.cpu[k]?.let { k to it } }.toMap()
             val restricted = Settings(
@@ -259,6 +317,7 @@ object Planner {
                 target.io.keys.mapNotNull { k -> stock.io[k]?.let { k to it } }.toMap(),
                 target.mem.keys.mapNotNull { k -> stock.mem[k]?.let { k to it } }.toMap(),
                 target.temp.keys.mapNotNull { k -> stock.temp[k]?.let { k to it } }.toMap(),
+                target.volt.keys.mapNotNull { k -> if (hw.voltGroups.any { it.id == k }) k to 0 else null }.toMap(),
             )
             plan(hw, after, restricted, stock, withRevert = false).ops
         }
@@ -273,6 +332,7 @@ object Planner {
         for ((k, s) in stock.io) if (now.io[k] != null && now.io[k] != s) d += "io $k"
         for ((k, s) in stock.mem) if (now.mem[k] != null && now.mem[k] != s) d += "mem $k"
         for ((k, s) in stock.temp) if (now.temp[k] != null && now.temp[k] != s) d += "temp $k"
+        for ((k, v) in now.volt) if (v != 0) d += "volt $k"
         return d
     }
 
@@ -300,6 +360,14 @@ object StepDown {
             if (nMax != gpu.maxMhz || nMin != gpu.minMhz) notes += "GPU: $nMin-$nMax MHz"
             gpu = gpu.copy(minMhz = nMin, maxMhz = nMax)
         }
-        return Settings(cpu, gpu, s.io, s.mem, s.temp) to notes
+        // Voltage offsets move one notch (one kernel step, or 5 mV on the Moto) toward stock.
+        val volt = s.volt.mapValues { (id, v) ->
+            val g = hw.voltGroups.firstOrNull { it.id == id } ?: return@mapValues v
+            val stepSize = if (g.isMicro) g.step else 5
+            val nv = if (v > 0) maxOf(0, v - stepSize) else minOf(0, v + stepSize)
+            if (nv != v) notes += "${g.label} voltage offset: ${Planner.fmtVolt(g, nv)}"
+            nv
+        }
+        return Settings(cpu, gpu, s.io, s.mem, s.temp, volt) to notes
     }
 }

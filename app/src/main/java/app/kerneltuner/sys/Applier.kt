@@ -23,7 +23,7 @@ data class ApplyResult(val ok: Boolean, val failed: List<String>, val skipped: L
 
 object Applier {
     private val OFFLINE_CPU = Regex("^/sys/devices/system/cpu/cpu(\\d+)/cpufreq/")
-    private val SAFE_VALUE = Regex("^-?[A-Za-z0-9_.+\\-]{1,48}$")
+    private val SAFE_VALUE = Regex("^-?[A-Za-z0-9_.+:\\-]{1,48}$")
     private val SAFE_PATH = Regex("^/(sys|proc)/[A-Za-z0-9_./:\\-@]+$")
 
     private fun q(p: String) = "'$p'"
@@ -71,6 +71,10 @@ object Applier {
             Verify.EXACT -> now.trim() == op.value || (now.trim().toLongOrNull() != null && now.trim().toLongOrNull() == op.value.toLongOrNull())
             Verify.SCHED -> BlockDetector.parseScheduler(now).second == op.value
             Verify.MALI_GOV -> GpuDetector.parseMaliGovernors(now).second == op.expect
+            Verify.VOLT_CORNER -> {
+                val (n, v) = (op.expect ?: return false).split(':').let { it[0].toInt() to it[1].toInt() }
+                app.kerneltuner.hw.VoltDetector.parseCornerList(now).getOrNull(n - 1) == v
+            }
         }
     }
 

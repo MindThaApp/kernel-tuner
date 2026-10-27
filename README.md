@@ -50,6 +50,10 @@ carried over.
   level, battery power estimate, current), update interval, an optional number drawn as the status-bar icon, and lock-screen
   visibility. Updates stop while the screen is off. Power figures are battery current times voltage (whole phone, an estimate).
 - **Throttle step range** (0.5.0): Samsung hardware throttle steps can now go up to 15 C looser than stock (was 10).
+- **Voltage offsets** (0.6.0, experimental kernels only): Samsung little/big CPU (-100..+25 mV) and GPU (-50..0 mV) in 6.25 mV
+  steps; Moto CPR4 all-speeds offset (-75..+50 mV) plus an advanced per-step editor. Each control appears only when the
+  kernel node exists. Treated like an overclock: test mode only, crash marker, never applied at boot before the clean-boot check.
+  The Moto kernel's extra CPU steps (2304/2400 MHz) and Adreno 750 MHz appear in the speed sliders marked experimental.
 - **Lightweight**: no internet permission; receivers for boot, shutdown and two one-shot alarms. A small foreground
   service runs only while the heat guard or status notification is switched on.
 

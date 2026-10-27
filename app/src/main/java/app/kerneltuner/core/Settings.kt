@@ -27,8 +27,10 @@ data class Settings(
     val mem: Map<String, Long> = emptyMap(),
     /** Temperature limits in whole degrees C, by TempGroup id. */
     val temp: Map<String, Int> = emptyMap(),
+    /** Voltage offsets by VoltGroup id, in the unit of the group (Samsung microvolts, Moto millivolts). 0 = stock. */
+    val volt: Map<String, Int> = emptyMap(),
 ) {
-    val isEmpty get() = cpu.isEmpty() && gpu == null && io.isEmpty() && mem.isEmpty() && temp.isEmpty()
+    val isEmpty get() = cpu.isEmpty() && gpu == null && io.isEmpty() && mem.isEmpty() && temp.isEmpty() && volt.isEmpty()
 }
 
 @Serializable

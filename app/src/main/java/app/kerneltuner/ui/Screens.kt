@@ -371,6 +371,8 @@ fun ControlsScreen(vm: MainViewModel) {
             }
         }
 
+        VoltageSections(vm, enabled)
+
         // Apply / test
         val dirty = d != vm.current
         Section("Apply", if (dirty) "You have changes that are not applied yet." else "Nothing to apply: the controls match the phone.") {

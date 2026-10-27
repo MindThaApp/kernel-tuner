@@ -11,7 +11,7 @@ import app.kerneltuner.hw.SysFs
 object HwProbe {
     fun detect(ctx: Context, fs: SysFs, forget: Boolean = false): Hardware {
         val store = Store(ctx)
-        val hw = HardwareDetector.detect(fs, if (forget) emptyList() else store.clusterCache)
+        val hw = HardwareDetector.detect(fs, if (forget) emptyList() else store.clusterCache, (fs as? AppFs)?.let { a -> { a.findVoltOffset() } })
         if (hw.clusters.isNotEmpty()) store.clusterCache = hw.clusters
         return hw
     }

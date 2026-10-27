@@ -28,6 +28,7 @@ object Presets {
                 cpu = stock.cpu.filterKeys { k -> hw.clusters.any { it.id == k } },
                 gpu = stock.gpu,
                 temp = stock.temp,
+                volt = stock.volt.mapValues { 0 },
             )
         }
         val battery = preset == Preset.BATTERY

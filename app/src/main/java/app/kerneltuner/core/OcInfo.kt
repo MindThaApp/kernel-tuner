@@ -29,7 +29,7 @@ object OcInfo {
             // Exynos little cluster: stock 1.5 GHz, OC table to 2.0 GHz.
             1500000 in f && top in 1600000..2000000 && c.hwMinKhz <= 500000 -> Rule(1500000) { it in 1800000..2000000 }
             // Snapdragon 625: stock 2.016 GHz, OC steps to 2.208 GHz.
-            2016000 in f && 652800 in f -> Rule(2016000) { it == 2150400 || it == 2208000 }
+            2016000 in f && 652800 in f -> Rule(2016000) { it == 2150400 || it >= 2208000 }
             else -> null
         }
     }
@@ -52,7 +52,9 @@ object OcInfo {
 
     fun gpuLevel(g: GpuInfo, mhz: Int, stockMaxMhz: Int? = null): OcLevel {
         val cap = gpuStockCap(g) ?: stockMaxMhz ?: return OcLevel.STOCK
-        return if (mhz > cap) OcLevel.OVERCLOCK else OcLevel.STOCK
+        if (mhz <= cap) return OcLevel.STOCK
+        // Adreno 750 MHz (pwrlevel 0) is far past the 650 MHz default: experimental.
+        return if (g.kind == GpuKind.KGSL && mhz >= 750) OcLevel.UNSTABLE else OcLevel.OVERCLOCK
     }
 
     /** Effective stock ceiling for a cluster: the lower of the boot-time value and the known vendor cap. */
@@ -62,6 +64,6 @@ object OcInfo {
     fun label(l: OcLevel): String? = when (l) {
         OcLevel.STOCK -> null
         OcLevel.OVERCLOCK -> "Overclock"
-        OcLevel.UNSTABLE -> "Overclock - likely unstable"
+        OcLevel.UNSTABLE -> "Overclock - experimental, likely unstable"
     }
 }

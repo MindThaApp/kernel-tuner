@@ -90,6 +90,9 @@ object OcSteps {
             val tg = hw.tempGroups.firstOrNull { it.id == id } ?: continue
             if (v > (stock.temp[id] ?: tg.detectedC)) out += "temp:$id:$v"
         }
+        for ((id, v) in after.volt) {
+            if (v != 0 && hw.voltGroups.any { it.id == id }) out += "volt:$id:$v"
+        }
         return out
     }
 }
