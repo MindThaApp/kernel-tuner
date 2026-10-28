@@ -47,21 +47,71 @@ object Applier {
                 failed += "${op.label}: rejected unsafe path/value"
                 continue
             }
-            // A core that is hotplugged off has no cpufreq directory: not an error.
+            // A core that is hotplugged off has no cpufreq directory. The policy is shared by the whole cluster,
+            // so bring one core up if the cluster is entirely off; members still offline are covered by it.
             val off = OFFLINE_CPU.find(op.path)
             if (off != null && !fs.exists(op.path.substringBeforeLast('/'))) {
-                skipped += "CPU core ${off.groupValues[1]} is offline"
-                continue
+                val n = off.groupValues[1].toInt()
+                Hotplug.wake(fs, Hotplug.groupOf(n))
+                if (!fs.exists(op.path.substringBeforeLast('/'))) {
+                    skipped += "CPU core $n is offline"
+                    continue
+                }
             }
             todo += op
         }
         // One op at a time so we know which one failed.
+        val vanished = HashSet<String>()
         for (op in todo) {
-            val out = Root.run("echo ${q(op.value)} > ${q(op.path)} 2>/dev/null || echo FAIL")
-            if (out.any { it.contains("FAIL") }) failed += "write failed: ${op.path}"
+            if (!writeRetry(fs, op)) {
+                if (cpuOf(op.path) != null && !fs.exists(op.path.substringBeforeLast('/'))) vanished += op.path   // went offline meanwhile
+                else failed += "write failed: ${op.path}"
+            }
         }
-        for (op in todo) if (!verify(fs, op)) failed += "${op.label}: value did not stick"
+        for (op in todo) {
+            if (op.path in vanished) { skipped += "CPU core ${cpuOf(op.path)} is offline"; continue }
+            var ok = verify(fs, op)
+            // The system can reset a cluster's limits while it hotplugs cores: write again, up to twice.
+            var tries = 0
+            while (!ok && cpuOf(op.path) != null && tries < 2) {
+                tries++
+                Thread.sleep(150)
+                if (!fs.exists(op.path.substringBeforeLast('/'))) break
+                writeRetry(fs, op)
+                ok = verify(fs, op)
+            }
+            if (!ok) {
+                val n = cpuOf(op.path)
+                // Core vanished again after the write: the cluster policy is shared, check through a live member.
+                if (n != null && !fs.exists(op.path.substringBeforeLast('/'))) {
+                    val alt = Hotplug.liveDir(fs, Hotplug.groupOf(n))
+                    if (alt == null) { skipped += "CPU core $n is offline"; continue }
+                    if (verify(fs, op.copy(path = alt + "/" + op.path.substringAfterLast('/')))) continue
+                }
+                failed += "${op.label}: value did not stick"
+            }
+        }
         return ApplyResult(failed.isEmpty(), failed.distinct(), skipped.distinct())
+    }
+
+    private fun cpuOf(path: String): Int? = OFFLINE_CPU.find(path)?.groupValues?.get(1)?.toIntOrNull()
+
+    /** One write; a CPU file whose core dropped offline is retried after waking the cluster. */
+    private fun writeRetry(fs: SysFs, op: WriteOp): Boolean {
+        repeat(3) { attempt ->
+            val out = Root.run("echo ${q(op.value)} > ${q(op.path)} 2>/dev/null || echo FAIL")
+            if (out.none { it.contains("FAIL") }) return true
+            val n = cpuOf(op.path) ?: return false
+            if (attempt == 2) return false
+            Hotplug.wake(fs, Hotplug.groupOf(n))
+            if (!fs.exists(op.path.substringBeforeLast('/'))) {
+                // This member is still off, but the shared policy can be written through a live one.
+                val alt = Hotplug.liveDir(fs, Hotplug.groupOf(n)) ?: return false
+                val out2 = Root.run("echo ${q(op.value)} > ${q(alt + "/" + op.path.substringAfterLast('/'))} 2>/dev/null || echo FAIL")
+                return out2.none { it.contains("FAIL") }
+            }
+        }
+        return false
     }
 
     private fun verify(fs: SysFs, op: WriteOp): Boolean {

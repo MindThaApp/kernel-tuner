@@ -13,6 +13,7 @@ object HwProbe {
         val store = Store(ctx)
         val hw = HardwareDetector.detect(fs, if (forget) emptyList() else store.clusterCache, (fs as? AppFs)?.let { a -> { a.findVoltOffset() } })
         if (hw.clusters.isNotEmpty()) store.clusterCache = hw.clusters
+        Hotplug.groups = hw.clusters.map { it.cpus }
         return hw
     }
 

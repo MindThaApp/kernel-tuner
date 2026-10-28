@@ -39,6 +39,8 @@ class AppFs : SysFs {
     private val viaRoot = ConcurrentHashMap.newKeySet<String>()
     private val missing = ConcurrentHashMap.newKeySet<String>()
 
+    private val HOTPLUG = Regex("^/sys/devices/system/cpu/cpu\\d+/")
+
     private fun q(p: String) = "'" + p.replace("'", "'\\''") + "'"
 
     override fun read(path: String): String? {
@@ -49,7 +51,9 @@ class AppFs : SysFs {
         }
         val (ok, out) = Root.runOk("cat ${q(path)} 2>/dev/null")
         if (!ok) {
-            viaRoot.remove(path); missing.add(path)
+            viaRoot.remove(path)
+            // Per-core cpufreq files come and go with hotplug: never remember them as permanently missing.
+            if (!HOTPLUG.containsMatchIn(path)) missing.add(path)
             return null
         }
         viaRoot.add(path)

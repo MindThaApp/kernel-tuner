@@ -29,6 +29,7 @@ import app.kerneltuner.hw.readFirst
 import app.kerneltuner.core.MonitorConfig
 import app.kerneltuner.sys.Monitor
 import app.kerneltuner.sys.HwProbe
+import app.kerneltuner.sys.Hotplug
 import app.kerneltuner.sys.Reconcile
 import app.kerneltuner.sys.ThermalEngine
 import app.kerneltuner.core.Preset
@@ -125,6 +126,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun reload() {
         val h = hw ?: return
+        // A big cluster the system has hotplugged off cannot be read: wake one core so the real limits show
+        // instead of the hardware defaults.
+        if (rootOk == true) h.clusters.forEach { c -> if (c.readFirst(fs, "scaling_max_freq") == null) Hotplug.wake(fs, c.cpus) }
         current = Snapshot.read(fs, h)
         // A cluster that was offline at boot appears later with its default limits; remember those as its stock.
         stock?.let { st ->
